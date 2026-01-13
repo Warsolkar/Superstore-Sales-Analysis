@@ -1,0 +1,67 @@
+#include <LiquidCrystal.h>
+#include <DHT.h>
+
+// Pin Definitions
+#define DHTPIN 8           // DHT11 Data pin
+#define DHTTYPE DHT11
+#define MQ_PIN1 A0         // Gas Sensor 1
+#define MQ_PIN2 A1         // Gas Sensor 2
+#define MQ_PIN3 A2         // Gas Sensor 3
+#define BUZZER_PIN 9       // Optional: Alarm buzzer
+
+// Initialize LCD (RS, EN, D4, D5, D6, D7)
+LiquidCrystal lcd(12, 11, 5, 4, 3, 2);
+DHT dht(DHTPIN, DHTTYPE);
+
+void setup() {
+  lcd.begin(16, 2);
+  dht.begin();
+  pinMode(BUZZER_PIN, OUTPUT);
+  
+  // Startup Message
+  lcd.setCursor(0, 0);
+  lcd.print("  AIR MONITOR  ");
+  lcd.setCursor(0, 1);
+  lcd.print("  WARMING UP... ");
+  delay(3000); // MQ sensors need time to stabilize
+  lcd.clear();
+}
+
+void loop() {
+  // 1. Read Sensors
+  int g1 = analogRead(MQ_PIN1);
+  int g2 = analogRead(MQ_PIN2);
+  int g3 = analogRead(MQ_PIN3);
+  
+  // Find the highest pollution value among the three sensors
+  int worstGas = max(g1, max(g2, g3));
+
+  // 2. Convert raw value (0-1023) to Quality Percentage (100% is best)
+  // Note: 100 is typical clean air; 800+ is heavy smoke/gas.
+  int qualityPercent = map(worstGas, 100, 900, 100, 0);
+  qualityPercent = constrain(qualityPercent, 0, 100);
+
+  // 3. Display on LCD
+  lcd.setCursor(0, 0);
+  lcd.print("AIR QUALITY: ");
+  lcd.print(qualityPercent);
+  lcd.print("% "); 
+
+  lcd.setCursor(0, 1);
+  if (qualityPercent > 80) {
+    lcd.print("GOOD!           ");
+    digitalWrite(BUZZER_PIN, LOW);
+  } else if (qualityPercent > 50) {
+    lcd.print("MODERATE        ");
+    digitalWrite(BUZZER_PIN, LOW);
+  } else if (qualityPercent > 30) {
+    lcd.print("POOR            ");
+    digitalWrite(BUZZER_PIN, HIGH); // Slow beep
+    delay(100); digitalWrite(BUZZER_PIN, LOW);
+  } else {
+    lcd.print("DANGER! ALERT   ");
+    digitalWrite(BUZZER_PIN, HIGH); // Constant alarm
+  }
+
+  delay(2000); // Wait 2 seconds before next update
+}
